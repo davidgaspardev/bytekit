@@ -4,6 +4,11 @@
  */
 #include "bytekit.h"
 
+#include <limits.h>
+#include <stdint.h>
+#include <stdlib.h>
+#include <string.h>
+
 // Get argument length
 unsigned int length(cbytes_t arg) {
   const byte_t* ptr = arg;
@@ -93,40 +98,56 @@ byte_t subcopy_index_len(cbytes_t src, unsigned int start_index,
                  sizeof_dest);
 }
 
+// Return the first byte offset, or zero for an empty fragment. Return -1 for
+// NULL inputs, no match, an offset beyond INT_MAX, or an LPS table that
+// cannot be represented or allocated.
 int index_of(cbytes_t target, cbytes_t fragment) {
-  int result = -1;
-  int target_len = length(target);
-  int fragment_len = length(fragment);
+  if (!target || !fragment) return -1;
+  if (!*fragment) return 0;
 
-  if (fragment_len > target_len) {
-    return -1;
-  }
-
+  const size_t target_len = strlen(target);
+  const size_t fragment_len = strlen(fragment);
+  if (fragment_len > target_len) return -1;
   if (fragment_len == target_len) {
-    if (equal(target, fragment)) {
-      return 0;
-    }
-    return -1;
+    return memcmp(target, fragment, fragment_len) == 0 ? 0 : -1;
   }
 
-  int i, j = 0;
-  for (i = 0; i < target_len; i++) {
-    if (target[i] == fragment[j]) {
-      result = i;
+  unsigned int stack_lps[256];
+  unsigned int* lps = stack_lps;
+  if (fragment_len > sizeof(stack_lps) / sizeof(stack_lps[0])) {
+    if (fragment_len > UINT_MAX || fragment_len > SIZE_MAX / sizeof(*lps)) {
+      return -1;
+    }
+    lps = malloc(fragment_len * sizeof(*lps));
+    if (!lps) return -1;
+  }
 
-      for (; j < fragment_len; j++) {
-        if (target[i + j] != fragment[j]) {
-          result = -1;
-          j = 0;
-          break;
-        }
-      }
+  // KMP stores the longest proper prefix-suffix length of fragment[0..i].
+  lps[0] = 0;
+  unsigned int prefix_len = 0;
+  for (size_t i = 1; i < fragment_len; i++) {
+    while (prefix_len > 0 && fragment[i] != fragment[prefix_len]) {
+      prefix_len = lps[prefix_len - 1];
+    }
+    if (fragment[i] == fragment[prefix_len]) prefix_len++;
+    lps[i] = prefix_len;
+  }
 
-      if (result != -1) {
-        return result;
-      }
+  // On mismatch, reuse the longest matching prefix without rewinding i.
+  int result = -1;
+  size_t matched = 0;
+  for (size_t i = 0; i < target_len; i++) {
+    while (matched > 0 && target[i] != fragment[matched]) {
+      matched = lps[matched - 1];
+    }
+    if (target[i] == fragment[matched]) matched++;
+    if (matched == fragment_len) {
+      const size_t start = i + 1 - matched;
+      if (start <= INT_MAX) result = (int)start;
+      break;
     }
   }
 
-  return -1;
+  if (lps != stack_lps) free(lps);
+  return result;
 }

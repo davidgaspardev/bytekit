@@ -99,6 +99,7 @@ endif
 
 TARGETS = \
     test \
+    test_index_of \
     library \
     help \
     info \
@@ -119,6 +120,11 @@ test_equal: $(BIN_DIRECTORY) library
 	@$(CC) $(CINCLUDES) $(TESTS_DIRECTORY)/test_equal.c -o $(BIN_DIRECTORY)/test_equal -L$(LIB_DIRECTORY) -l$(NAME) -DTEST_EQUAL
 	@echo "[ OK ] Test equal file created: $(BIN_DIRECTORY)/test_equal"
 	@./$(BIN_DIRECTORY)/test_equal
+
+test_index_of: $(BIN_DIRECTORY) library
+	@$(CC) $(CINCLUDES) $(TESTS_DIRECTORY)/test_index_of.c -o $(BIN_DIRECTORY)/test_index_of -L$(LIB_DIRECTORY) -l$(NAME) -DTEST_INDEX_OF
+	@echo "[ OK ] Test index_of file created: $(BIN_DIRECTORY)/test_index_of"
+	@./$(BIN_DIRECTORY)/test_index_of
 
 library: $(LIB_DIRECTORY) $(BUILDERS)
 ifdef CTARGET
