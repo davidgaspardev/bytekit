@@ -6,12 +6,14 @@
 #include "length_test.c"
 #include "test_copy.c"
 #include "test_equal.c"
+#include "test_index_of.c"
 
 // Entry point, It is the point at which execution
 // of program is started
 int main(int argc, const char** argv) {
   if (test_equal()) return 1;
   if (test_copy()) return 1;
+  if (test_index_of()) return 1;
 
   if (argc > 1) {
     for (int i = 1; i < argc; i++) {
